@@ -92,9 +92,9 @@ def fetch_since(product: int, cutoff, per_page: int) -> pd.DataFrame:
         while True:
             url = page_url(product, offset, per_page)
             print(f"  GET {url}")
-            page.goto(url, wait_until="domcontentloaded")
+            page.goto(url, wait_until="domcontentloaded", timeout=120000)
             try:
-                page.wait_for_selector("table tbody tr", timeout=20000)
+                page.wait_for_selector("table tbody tr", timeout=120000)
             except Exception:
                 print("  no table rows -> stopping")
                 break
