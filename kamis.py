@@ -15,6 +15,7 @@ Usage:
 import argparse
 import time
 from io import StringIO
+from datetime import timedelta   # add at top
 
 import duckdb
 import pandas as pd
@@ -188,7 +189,7 @@ def run_product(con, product: int, full: bool):
         cutoff, per_page = None, FULL_PER_PAGE
         print(f"[product {product}] full load")
     else:
-        cutoff = (pd.Timestamp(wm) - pd.Timedelta(days=LOOKBACK_DAYS)).date()
+        cutoff = wm - timedelta(days=LOOKBACK_DAYS)
         per_page = PER_PAGE
         print(f"[product {product}] watermark={wm} cutoff={cutoff}")
 
