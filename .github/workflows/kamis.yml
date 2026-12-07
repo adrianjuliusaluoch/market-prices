@@ -1,7 +1,9 @@
 name: KAMIS incremental load
 
 on:
-  workflow_dispatch:          # lets you run it manually from the Actions tab
+  schedule:
+    - cron: "0 3 * * *"      # 03:00 UTC = 06:00 Nairobi, daily
+  workflow_dispatch:          # manual run from the Actions tab
 
 permissions:
   contents: write             # needed to commit the updated DB back
@@ -18,10 +20,23 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install dependencies
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Cache Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Install browser
+        run: python -m playwright install chromium-headless-shell
+
+      - name: Can we reach KAMIS?
         run: |
-          pip install -r requirements.txt
-          python -m playwright install --with-deps chromium
+          curl -sS -o /dev/null -m 30 -w "HTTP %{http_code} in %{time_total}s\n" \
+            "https://kamis.kilimo.go.ke/site/market?product=1&per_page=13" \
+            || echo "unreachable from this runner"
 
       - name: Run incremental load
         run: python kamis.py
@@ -32,4 +47,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add kamis.duckdb
           git diff --cached --quiet || git commit -m "KAMIS update $(date -u +%F)"
+          git pull --rebase
           git push
