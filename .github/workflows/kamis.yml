@@ -1,8 +1,6 @@
 name: KAMIS incremental load
 
 on:
-  schedule:
-    - cron: "0 3 * * *"      # 03:00 UTC = 06:00 Nairobi, daily
   workflow_dispatch:          # manual run from the Actions tab
 
 permissions:
@@ -32,6 +30,21 @@ jobs:
       - name: Install browser
         run: python -m playwright install chromium-headless-shell
 
+      - name: Install Cloudflare WARP
+        run: |
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor -o /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update
+          sudo apt-get install -y cloudflare-warp
+
+      - name: Connect WARP
+        run: |
+          sleep 5
+          warp-cli --accept-tos registration new
+          warp-cli --accept-tos connect
+          sleep 10
+          curl -s -m 30 https://www.cloudflare.com/cdn-cgi/trace | grep -E "ip=|loc=|warp="
+
       - name: Can we reach KAMIS?
         run: |
           curl -sS -o /dev/null -m 30 -w "HTTP %{http_code} in %{time_total}s\n" \
@@ -40,6 +53,10 @@ jobs:
 
       - name: Run incremental load
         run: python kamis.py
+
+      - name: Disconnect WARP
+        if: always()
+        run: warp-cli --accept-tos disconnect || true
 
       - name: Commit updated database
         run: |
